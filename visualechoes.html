@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EchoVerse - Text to Audio</title>
+  <style>
+    /* Reset */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(to right, #6a11cb, #2575fc);
+      color: white;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    header {
+      text-align: center;
+      padding: 2rem;
+    }
+
+    header h1 {
+      font-size: 2.5rem;
+    }
+
+    header p {
+      font-size: 1.1rem;
+      opacity: 0.8;
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem;
+    }
+
+    textarea {
+      width: 80%;
+      height: 150px;
+      padding: 1rem;
+      border-radius: 10px;
+      border: none;
+      font-size: 1rem;
+      resize: none;
+      margin-bottom: 1.5rem;
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    button, select {
+      padding: 0.8rem 1.2rem;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+      background: white;
+      color: #2575fc;
+      font-weight: bold;
+      transition: 0.3s;
+    }
+
+    button:hover, select:hover {
+      transform: scale(1.05);
+    }
+
+    footer {
+      text-align: center;
+      padding: 1rem;
+      background: rgba(255, 255, 255, 0.1);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>EchoVerse</h1>
+    <p>Convert your text into speech with AI-powered narration</p>
+  </header>
+
+  <main>
+    <textarea id="text-input" placeholder="Type or paste your text here..."></textarea>
+    <div class="controls">
+      <select id="voice-select"></select>
+      <button id="speak-btn">🔊 Speak</button>
+      <button id="stop-btn">⏹ Stop</button>
+      <button id="download-btn">⬇️ Download Audio</button>
+    </div>
+    <audio id="audio-player" controls style="margin-top:20px; display:none;"></audio>
+  </main>
+
+  <footer>
+    <p>Made with ❤️ using Generative AI | EchoVerse</p>
+  </footer>
+
+  <script>
+    const textInput = document.getElementById("text-input");
+    const speakBtn = document.getElementById("speak-btn");
+    const stopBtn = document.getElementById("stop-btn");
+    const downloadBtn = document.getElementById("download-btn");
+    const voiceSelect = document.getElementById("voice-select");
+    const audioPlayer = document.getElementById("audio-player");
+
+    let voices = [];
+    let utterance = null;
+    let mediaRecorder;
+    let audioChunks = [];
+
+    // Load voices
+    function loadVoices() {
+      voices = window.speechSynthesis.getVoices();
+      voiceSelect.innerHTML = "";
+      voices.forEach((voice, i) => {
+        const option = document.createElement("option");
+        option.value = i;
+        option.textContent = `${voice.name} (${voice.lang})`;
+        voiceSelect.appendChild(option);
+      });
+    }
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+    window.onload = loadVoices;
+
+    // Speak
+    speakBtn.addEventListener("click", () => {
+      if (!textInput.value.trim()) {
+        alert("Please enter some text first!");
+        return;
+      }
+      if (utterance) window.speechSynthesis.cancel();
+
+      utterance = new SpeechSynthesisUtterance(textInput.value);
+      const selectedVoice = voices[voiceSelect.value];
+      if (selectedVoice) utterance.voice = selectedVoice;
+
+      window.speechSynthesis.speak(utterance);
+    });
+
+    // Stop
+    stopBtn.addEventListener("click", () => {
+      window.speechSynthesis.cancel();
+    });
+
+    // Record + Download Audio
+    downloadBtn.addEventListener("click", async () => {
+      if (!textInput.value.trim()) {
+        alert("Enter text to convert first!");
+        return;
+      }
+
+      if (utterance) window.speechSynthesis.cancel();
+      utterance = new SpeechSynthesisUtterance(textInput.value);
+      const selectedVoice = voices[voiceSelect.value];
+      if (selectedVoice) utterance.voice = selectedVoice;
+
+      // Recording workaround: capture audio through microphone
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorder = new MediaRecorder(stream);
+      audioChunks = [];
+
+      mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(audioChunks, { type: "audio/webm" });
+        const url = URL.createObjectURL(blob);
+
+        // Play in browser
+        audioPlayer.src = url;
+        audioPlayer.style.display = "block";
+
+        // Download link
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "echoverse_audio.webm";
+        a.click();
+      };
+
+      mediaRecorder.start();
+      window.speechSynthesis.speak(utterance);
+
+      utterance.onend = () => {
+        mediaRecorder.stop();
+      };
+    });
+  </script>
+</body>
+</html>
